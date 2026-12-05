@@ -1,6 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
-using Panzio.Models.PanzioFoglalas.Models;
-using PanzioFoglalas.Models;
+using Panzio.Models.Panzio.Models;
+using Panzio.Models;
 
 namespace Panzio.Data
 {
