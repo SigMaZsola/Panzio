@@ -2,10 +2,9 @@
 
 namespace Panzio.Models
 {
-    using System.ComponentModel.DataAnnotations;
-    using Microsoft.EntityFrameworkCore;
 
-    namespace PanzioFoglalas.Models
+
+    namespace Panzio.Models
     {
         [Index(nameof(Name), IsUnique = true)]   // egyedi név
         public class RoomType

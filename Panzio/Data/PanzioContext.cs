@@ -2,7 +2,7 @@
 using Panzio.Models.PanzioFoglalas.Models;
 using PanzioFoglalas.Models;
 
-namespace PanzioFoglalas.Data
+namespace Panzio.Data
 {
     public class PanzioContext : DbContext
     {

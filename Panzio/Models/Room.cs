@@ -2,7 +2,7 @@
 using Panzio.Models.PanzioFoglalas.Models;
 using System.ComponentModel.DataAnnotations;
 
-namespace PanzioFoglalas.Models
+namespace Panzio.Models
 {
     [Index(nameof(Number), IsUnique = true)]
     public class Room

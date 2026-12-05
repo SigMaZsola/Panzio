@@ -1,7 +1,7 @@
 ﻿using Panzio.Models;
 using System.ComponentModel.DataAnnotations;
 
-namespace PanzioFoglalas.Models
+namespace Panzio.Models
 {
     public class Booking : IValidatableObject
     {
