@@ -1,5 +1,6 @@
 
 using Microsoft.EntityFrameworkCore;
+using Microsoft.OpenApi;
 using Panzio.Data;
 
 namespace Panzio
@@ -13,7 +14,8 @@ namespace Panzio
             // Add services to the container.
 
             builder.Services.AddControllers();
-            // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+            builder.Services.AddSwaggerGen(options =>
+                options.SwaggerDoc("v1", new OpenApiInfo { Title = "Panzió API", Version = "v1" }));
 
             builder.Services.AddDbContext<PanzioContext>(options =>
                 options.UseSqlite(
@@ -23,12 +25,12 @@ namespace Panzio
 
             var app = builder.Build();
 
-
+            app.UseSwagger();
+            app.UseSwaggerUI();
 
             app.UseHttpsRedirection();
 
             app.UseAuthorization();
-
 
             app.MapControllers();
 
