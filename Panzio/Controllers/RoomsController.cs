@@ -118,4 +118,119 @@ public sealed class RoomsController : ControllerBase
 
         return CreatedAtAction(nameof(GetById), new { id = room.Id }, response);
     }
+
+    [HttpPatch("{id:int}")]
+    public async Task<ActionResult<RoomDto>> Update(
+        int id,
+        PatchRoomDto request,
+        CancellationToken cancellationToken)
+    {
+        if (request.Number is null && request.Floor is null && request.RoomTypeId is null && request.IsActive is null)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Title = "Legalább egy módosítandó mezőt meg kell adni.",
+                Status = StatusCodes.Status400BadRequest
+            });
+        }
+
+        var room = await _context.Rooms
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (room is null)
+        {
+            return NotFound();
+        }
+
+        if (request.Number is not null)
+        {
+            var numberAlreadyExists = await _context.Rooms
+                .AnyAsync(item => item.Id != id && item.Number == request.Number, cancellationToken);
+
+            if (numberAlreadyExists)
+            {
+                return Conflict(new ProblemDetails
+                {
+                    Title = "Ilyen szobaszám már létezik.",
+                    Status = StatusCodes.Status409Conflict
+                });
+            }
+
+            room.Number = request.Number;
+        }
+
+        if (request.RoomTypeId.HasValue)
+        {
+            var roomTypeExists = await _context.RoomTypes
+                .AnyAsync(roomType => roomType.Id == request.RoomTypeId.Value, cancellationToken);
+
+            if (!roomTypeExists)
+            {
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "A megadott szobatípus nem található.",
+                    Status = StatusCodes.Status400BadRequest
+                });
+            }
+
+            room.RoomTypeId = request.RoomTypeId.Value;
+        }
+
+        if (request.Floor.HasValue)
+        {
+            room.Floor = request.Floor.Value;
+        }
+
+        if (request.IsActive.HasValue)
+        {
+            room.IsActive = request.IsActive.Value;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        var response = await _context.Rooms
+            .AsNoTracking()
+            .Where(item => item.Id == room.Id)
+            .Select(item => new RoomDto
+            {
+                Id = item.Id,
+                Number = item.Number,
+                Floor = item.Floor,
+                RoomTypeId = item.RoomTypeId,
+                RoomTypeName = item.RoomType!.Name,
+                IsActive = item.IsActive
+            })
+            .SingleAsync(cancellationToken);
+
+        return Ok(response);
+    }
+
+    [HttpDelete("{id:int}")]
+    public async Task<IActionResult> Delete(int id, CancellationToken cancellationToken)
+    {
+        var room = await _context.Rooms
+            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+        if (room is null)
+        {
+            return NotFound();
+        }
+
+        var hasBookings = await _context.Bookings
+            .AnyAsync(booking => booking.RoomId == id, cancellationToken);
+
+        if (hasBookings)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Title = "A szoba nem törölhető, mert foglalások tartoznak hozzá.",
+                Status = StatusCodes.Status409Conflict
+            });
+        }
+
+        _context.Rooms.Remove(room);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return NoContent();
+    }
 }
