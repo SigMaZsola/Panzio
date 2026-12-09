@@ -233,4 +233,44 @@ public sealed class RoomsController : ControllerBase
 
         return NoContent();
     }
+
+
+    //Keresés
+    [HttpGet("search")]
+    public async Task<IActionResult> SearchRooms(
+    DateOnly checkIn,
+    DateOnly checkOut,
+    int capacity)
+    {
+        if (checkIn >= checkOut)
+            return BadRequest("Hibás időszak.");
+
+        if (capacity < 1)
+            return BadRequest("A férőhely legalább 1 legyen.");
+
+        var rooms = await _context.Rooms
+            .Where(r =>
+                r.IsActive &&
+                r.RoomType.Capacity >= capacity &&
+                !r.Bookings.Any(b =>
+                    b.Status.ToString() != "Lemondott" &&
+                    b.CheckIn < checkOut &&
+                    b.CheckOut > checkIn
+                )
+            )
+            .Select(r => new
+            {
+                r.Id,
+                r.Number,
+                r.Floor,
+                Capacity = r.RoomType.Capacity,
+                RoomType = r.RoomType.Name,
+                PricePerNight = r.RoomType.PricePerNight
+            })
+            .ToListAsync();
+
+        return Ok(rooms);
+    }
+
+    
 }

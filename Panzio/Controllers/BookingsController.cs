@@ -286,4 +286,100 @@ public sealed class BookingsController : ControllerBase
 
         return NoContent();
     }
+    [HttpGet("filter")]
+    public async Task<IActionResult> FilterBookings(
+    DateOnly? from,
+    DateOnly? to,
+    string? status,
+    int? guestId,
+    int page = 1,
+    int pageSize = 10,
+    string sortBy = "CheckIn",
+    bool descending = false)
+    {
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+            return BadRequest("Hibás lapozási paraméter.");
+
+        if (from.HasValue && to.HasValue && from >= to)
+            return BadRequest("Hibás időszak.");
+
+
+        var query = _context.Bookings.AsNoTracking().AsQueryable();
+
+        if (from.HasValue)
+        {
+            query = query.Where(b => b.CheckOut > from.Value);
+        }
+
+        if (to.HasValue)
+        {
+            query = query.Where(b => b.CheckIn < to.Value);
+        }
+
+        if (!string.IsNullOrEmpty(status))
+        {
+            query = query.Where(b => b.Status.ToString() == status);
+        }
+
+
+        if (guestId.HasValue)
+        {
+            query = query.Where(b => b.GuestId == guestId.Value);
+        }
+
+        int totalCount = await query.CountAsync();
+
+
+        query = sortBy.ToLower() switch
+        {
+            "checkin" => descending
+                ? query.OrderByDescending(b => b.CheckIn)
+                : query.OrderBy(b => b.CheckIn),
+
+            "checkout" => descending
+                ? query.OrderByDescending(b => b.CheckOut)
+                : query.OrderBy(b => b.CheckOut),
+
+            "totalprice" => descending
+                ? query.OrderByDescending(b => b.TotalPrice)
+                : query.OrderBy(b => b.TotalPrice),
+
+            "createdat" => descending
+                ? query.OrderByDescending(b => b.CreatedAt)
+                : query.OrderBy(b => b.CreatedAt),
+
+            _ => query.OrderBy(b => b.Id)
+        };
+
+
+        var items = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(b => new
+            {
+                b.Id,
+                b.GuestId,
+                GuestName = b.Guest.Name,
+                b.RoomId,
+                RoomNumber = b.Room.Number,
+                b.CheckIn,
+                b.CheckOut,
+                b.NumberOfGuests,
+                Status = b.Status.ToString(),
+                b.TotalPrice,
+                b.CreatedAt
+            })
+            .ToListAsync();
+
+        return Ok(new
+        {
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = (int)Math.Ceiling(
+                totalCount / (double)pageSize),
+            Items = items
+        });
+    }
+
 }
