@@ -120,3 +120,8 @@ A részletes hibaüzenetek `ProblemDetails` formátumban érkeznek.
 Az adatbázistáblák kapcsolatia:
 <img width="1424" height="766" alt="Database" src="https://github.com/user-attachments/assets/343873fb-5679-4b25-9f0c-55932500137a" />
 
+Források:
+Órai jegyzetem,
+Farkas videói,
+Youtube tutorialok,
+ChatGPT
