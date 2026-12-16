@@ -11,14 +11,14 @@ using Panzio.Data;
 namespace Panzio.Migrations
 {
     [DbContext(typeof(PanzioContext))]
-    [Migration("20261205210852_sqlite.local_migration_164")]
-    partial class sqlitelocal_migration_164
+    [Migration("20261216102946_DbCreate")]
+    partial class DbCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Panzio.Models.Booking", b =>
                 {

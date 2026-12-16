@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Panzio.Data;
 using Panzio.DTOs.Bookings;
+using Panzio.DTOs.Result;
 using Panzio.Models;
 
 namespace Panzio.Controllers;
@@ -18,11 +19,75 @@ public sealed class BookingsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<BookingDto>>> GetAll(CancellationToken cancellationToken)
+    public async Task<ActionResult<PageResultDto<BookingDto>>> GetAll(
+        DateOnly? from,
+        DateOnly? to,
+        string? status,
+        int? guestId,
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "CreatedAt",
+        bool descending = true,
+        CancellationToken cancellationToken = default)
     {
-        var bookings = await _context.Bookings
-            .AsNoTracking()
-            .OrderByDescending(booking => booking.CreatedAt)
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+        {
+            return BadRequest("Hibás lapozási paraméter.");
+        }
+
+        if (from.HasValue && to.HasValue && from.Value >= to.Value)
+        {
+            return BadRequest("Hibás időszak.");
+        }
+
+        IQueryable<Booking> query = _context.Bookings.AsNoTracking();
+
+        if (from.HasValue)
+        {
+            query = query.Where(booking => booking.CheckOut > from.Value);
+        }
+
+        if (to.HasValue)
+        {
+            query = query.Where(booking => booking.CheckIn < to.Value);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            if (!Enum.TryParse<BookingStatus>(status, true, out var bookingStatus))
+            {
+                return BadRequest("Ismeretlen foglalási állapot.");
+            }
+
+            query = query.Where(booking => booking.Status == bookingStatus);
+        }
+
+        if (guestId.HasValue)
+        {
+            query = query.Where(booking => booking.GuestId == guestId.Value);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "checkin" => descending
+                ? query.OrderByDescending(booking => booking.CheckIn).ThenBy(booking => booking.Id)
+                : query.OrderBy(booking => booking.CheckIn).ThenBy(booking => booking.Id),
+            "checkout" => descending
+                ? query.OrderByDescending(booking => booking.CheckOut).ThenBy(booking => booking.Id)
+                : query.OrderBy(booking => booking.CheckOut).ThenBy(booking => booking.Id),
+            "totalprice" => descending
+                ? query.OrderByDescending(booking => booking.TotalPrice).ThenBy(booking => booking.Id)
+                : query.OrderBy(booking => booking.TotalPrice).ThenBy(booking => booking.Id),
+            _ => descending
+                ? query.OrderByDescending(booking => booking.CreatedAt).ThenBy(booking => booking.Id)
+                : query.OrderBy(booking => booking.CreatedAt).ThenBy(booking => booking.Id)
+        };
+
+        var bookings = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(booking => new BookingDto
             {
                 Id = booking.Id,
@@ -39,7 +104,13 @@ public sealed class BookingsController : ControllerBase
             })
             .ToListAsync(cancellationToken);
 
-        return Ok(bookings);
+        return Ok(new PageResultDto<BookingDto>
+        {
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+            Items = bookings
+        });
     }
 
     [HttpGet("{id:int}")]
@@ -359,9 +430,9 @@ public sealed class BookingsController : ControllerBase
             {
                 b.Id,
                 b.GuestId,
-                GuestName = b.Guest.Name,
+                GuestName = b.Guest!.Name,
                 b.RoomId,
-                RoomNumber = b.Room.Number,
+                RoomNumber = b.Room!.Number,
                 b.CheckIn,
                 b.CheckOut,
                 b.NumberOfGuests,

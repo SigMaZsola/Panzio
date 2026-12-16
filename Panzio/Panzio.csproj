@@ -22,4 +22,9 @@
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="DTOs\Reports\" />
+    <Folder Include="Migrations\" />
+  </ItemGroup>
+
 </Project>

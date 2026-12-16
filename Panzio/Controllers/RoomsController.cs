@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Panzio.Data;
 using Panzio.DTOs.Rooms;
+using Panzio.DTOs.Result;
 using Panzio.Models;
 
 namespace Panzio.Controllers;
@@ -18,11 +19,69 @@ public sealed class RoomsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<RoomDto>>> GetAll(CancellationToken cancellationToken)
+    public async Task<ActionResult<PageResultDto<RoomDto>>> GetAll(
+        DateOnly? checkIn,
+        DateOnly? checkOut,
+        int? capacity,
+        int page = 1,
+        int pageSize = 10,
+        string sortBy = "Number",
+        bool descending = false,
+        CancellationToken cancellationToken = default)
     {
-        var rooms = await _context.Rooms
-            .AsNoTracking()
-            .OrderBy(room => room.Number)
+        if (page < 1 || pageSize < 1 || pageSize > 100)
+        {
+            return BadRequest("Hibás lapozási paraméter.");
+        }
+
+        var hasSearchParameters = checkIn.HasValue || checkOut.HasValue || capacity.HasValue;
+        if (hasSearchParameters &&
+            (!checkIn.HasValue || !checkOut.HasValue || !capacity.HasValue))
+        {
+            return BadRequest("A checkIn, checkOut és capacity paraméterek együtt szükségesek.");
+        }
+
+        if (checkIn.HasValue && checkOut.HasValue && checkIn.Value >= checkOut.Value)
+        {
+            return BadRequest("Hibás időszak.");
+        }
+
+        if (capacity is < 1)
+        {
+            return BadRequest("A kapacitás legalább 1 legyen.");
+        }
+
+        IQueryable<Room> query = _context.Rooms.AsNoTracking();
+
+        if (hasSearchParameters)
+        {
+            query = query.Where(room =>
+                room.IsActive &&
+                room.RoomType!.Capacity >= capacity!.Value &&
+                !room.Bookings.Any(booking =>
+                    booking.Status != BookingStatus.Cancelled &&
+                    booking.CheckIn < checkOut!.Value &&
+                    booking.CheckOut > checkIn!.Value));
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+
+        query = sortBy.ToLowerInvariant() switch
+        {
+            "floor" => descending
+                ? query.OrderByDescending(room => room.Floor).ThenBy(room => room.Id)
+                : query.OrderBy(room => room.Floor).ThenBy(room => room.Id),
+            "roomtype" => descending
+                ? query.OrderByDescending(room => room.RoomType!.Name).ThenBy(room => room.Id)
+                : query.OrderBy(room => room.RoomType!.Name).ThenBy(room => room.Id),
+            _ => descending
+                ? query.OrderByDescending(room => room.Number).ThenBy(room => room.Id)
+                : query.OrderBy(room => room.Number).ThenBy(room => room.Id)
+        };
+
+        var rooms = await query
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .Select(room => new RoomDto
             {
                 Id = room.Id,
@@ -34,7 +93,13 @@ public sealed class RoomsController : ControllerBase
             })
             .ToListAsync(cancellationToken);
 
-        return Ok(rooms);
+        return Ok(new PageResultDto<RoomDto>
+        {
+            TotalCount = totalCount,
+            Page = page,
+            PageSize = pageSize,
+            Items = rooms
+        });
     }
 
     [HttpGet("{id:int}")]
@@ -251,9 +316,9 @@ public sealed class RoomsController : ControllerBase
         var rooms = await _context.Rooms
             .Where(r =>
                 r.IsActive &&
-                r.RoomType.Capacity >= capacity &&
+                r.RoomType!.Capacity >= capacity &&
                 !r.Bookings.Any(b =>
-                    b.Status.ToString() != "Lemondott" &&
+                    b.Status != BookingStatus.Cancelled &&
                     b.CheckIn < checkOut &&
                     b.CheckOut > checkIn
                 )
@@ -263,7 +328,7 @@ public sealed class RoomsController : ControllerBase
                 r.Id,
                 r.Number,
                 r.Floor,
-                Capacity = r.RoomType.Capacity,
+                Capacity = r.RoomType!.Capacity,
                 RoomType = r.RoomType.Name,
                 PricePerNight = r.RoomType.PricePerNight
             })

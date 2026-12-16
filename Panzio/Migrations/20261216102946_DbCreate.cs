@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Panzio.Migrations
 {
     /// <inheritdoc />
-    public partial class sqlitelocal_migration_164 : Migration
+    public partial class DbCreate : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
