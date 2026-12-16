@@ -10,26 +10,26 @@ ASP.NET Core Web API egy panzió szobáinak, vendégeinek, foglalásainak és é
 
 ## Az alkalmazás indítása
 
-1. Klónozd a repositoryt, majd lépj a projekt könyvtárába:
+1. Klónozza a repositoryt, majd lépjen a projekt könyvtárába:
 
    ```powershell
    git clone https://github.com/SigMaZsola/Panzio.git
    cd Panzio
    ```
 
-2. Állítsd vissza a függőségeket:
+2. Állítsa vissza a függőségeket:
 
    ```powershell
    dotnet restore
    ```
 
-3. Alkalmazd az adatbázis-migrációkat:
+3. Alkalmazza az adatbázis-migrációkat:
 
    ```powershell
    dotnet ef database update --project Panzio\Panzio.csproj
    ```
 
-4. Indítsd el az alkalmazást:
+4. Indítsa el az alkalmazást:
 
    ```powershell
    dotnet run --project Panzio\Panzio.csproj
