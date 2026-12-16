@@ -5,6 +5,7 @@ using Panzio.Data;
 using Panzio.DTOs;
 using Panzio.DTOs.Review;
 using Panzio.Models;
+using Panzio.Services;
 
 namespace Panzio.Controllers
 {
@@ -13,10 +14,12 @@ namespace Panzio.Controllers
     public class ReviewsController : ControllerBase
     {
         private readonly PanzioContext _context;
+        private readonly ReviewService _reviewService;
 
-        public ReviewsController(PanzioContext context)
+        public ReviewsController(PanzioContext context, ReviewService reviewService)
         {
             _context = context;
+            _reviewService = reviewService;
         }
 
         // GET: api/Reviews
@@ -64,37 +67,22 @@ namespace Panzio.Controllers
         // POST: api/Reviews
         [HttpPost]
         public async Task<ActionResult<ReviewDto>> CreateReview(
-            CreateReviewDto dto)
+            CreateReviewDto dto,
+            CancellationToken cancellationToken)
         {
-            // Foglalás ellenőrzése
-            var booking = await _context.Bookings
-                .FirstOrDefaultAsync(b => b.Id == dto.BookingId);
-
-            if (booking == null)
-                return NotFound("A foglalás nem található.");
-
-            // Egy foglaláshoz csak egy értékelés tartozhat
-            bool alreadyReviewed = await _context.Reviews
-                .AnyAsync(r => r.BookingId == dto.BookingId);
-
-            if (alreadyReviewed)
-                return Conflict("Ehhez a foglaláshoz már tartozik értékelés.");
-
-            // Csak kijelentkezett foglalás értékelhető.
-            // A státusz szövegét igazítsd a saját Booking modelledhez!
-            if (booking.Status.ToString() != "Kijelentkezett")
-                return BadRequest("Csak lezárult foglalás értékelhető.");
-
-            var review = new Review
+            Review review;
+            try
             {
-                BookingId = dto.BookingId,
-                Rating = dto.Rating,
-                Comment = dto.Comment,
-                CreatedAt = DateTime.Now
-            };
-
-            _context.Reviews.Add(review);
-            await _context.SaveChangesAsync();
+                review = await _reviewService.CreateAsync(dto, cancellationToken);
+            }
+            catch (BusinessRuleException exception)
+            {
+                return StatusCode(exception.StatusCode, new ProblemDetails
+                {
+                    Title = exception.Message,
+                    Status = exception.StatusCode
+                });
+            }
 
             var response = new ReviewDto
             {

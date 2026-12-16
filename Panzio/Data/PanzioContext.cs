@@ -47,6 +47,26 @@ namespace Panzio.Data
             modelBuilder.Entity<Booking>()
                 .Property(b => b.Status)
                 .HasConversion<string>();
+
+            modelBuilder.Entity<Booking>()
+                .Property(b => b.TotalPrice)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<RoomType>()
+                .Property(roomType => roomType.PricePerNight)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<Booking>()
+                .ToTable("Bookings", table =>
+                {
+                    table.HasCheckConstraint("CK_Bookings_Dates", "CheckOut > CheckIn");
+                    table.HasCheckConstraint("CK_Bookings_GuestCount", "NumberOfGuests > 0");
+                    table.HasCheckConstraint("CK_Bookings_TotalPrice", "TotalPrice >= 0");
+                });
+
+            modelBuilder.Entity<Review>()
+                .ToTable("Reviews", table =>
+                    table.HasCheckConstraint("CK_Reviews_Rating", "Rating BETWEEN 1 AND 5"));
         }
     }
 }

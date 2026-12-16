@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Panzio.Data;
+using Panzio.Services;
 
 namespace Panzio
 {
@@ -14,6 +15,8 @@ namespace Panzio
             // Add services to the container.
 
             builder.Services.AddControllers();
+            builder.Services.AddScoped<BookingService>();
+            builder.Services.AddScoped<ReviewService>();
             builder.Services.AddSwaggerGen(options =>
                 options.SwaggerDoc("v1", new OpenApiInfo { Title = "Panzió API", Version = "v1" }));
 

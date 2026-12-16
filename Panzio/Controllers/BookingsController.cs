@@ -4,6 +4,7 @@ using Panzio.Data;
 using Panzio.DTOs.Bookings;
 using Panzio.DTOs.Result;
 using Panzio.Models;
+using Panzio.Services;
 
 namespace Panzio.Controllers;
 
@@ -12,10 +13,12 @@ namespace Panzio.Controllers;
 public sealed class BookingsController : ControllerBase
 {
     private readonly PanzioContext _context;
+    private readonly BookingService _bookingService;
 
-    public BookingsController(PanzioContext context)
+    public BookingsController(PanzioContext context, BookingService bookingService)
     {
         _context = context;
+        _bookingService = bookingService;
     }
 
     [HttpGet]
@@ -148,90 +151,15 @@ public sealed class BookingsController : ControllerBase
         CreateBookingDto request,
         CancellationToken cancellationToken)
     {
-        var guestExists = await _context.Guests
-            .AnyAsync(guest => guest.Id == request.GuestId, cancellationToken);
-
-        if (!guestExists)
+        Booking booking;
+        try
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "A megadott vendég nem található.",
-                Status = StatusCodes.Status400BadRequest
-            });
+            booking = await _bookingService.CreateAsync(request, cancellationToken);
         }
-
-        var room = await _context.Rooms
-            .AsNoTracking()
-            .Where(item => item.Id == request.RoomId)
-            .Select(item => new
-            {
-                item.Id,
-                item.Number,
-                item.IsActive,
-                Capacity = item.RoomType!.Capacity,
-                item.RoomType.PricePerNight
-            })
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (room is null)
+        catch (BusinessRuleException exception)
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "A megadott szoba nem található.",
-                Status = StatusCodes.Status400BadRequest
-            });
+            return BusinessRuleError(exception);
         }
-
-        if (!room.IsActive)
-        {
-            return Conflict(new ProblemDetails
-            {
-                Title = "Inaktív szoba nem foglalható.",
-                Status = StatusCodes.Status409Conflict
-            });
-        }
-
-        if (request.NumberOfGuests > room.Capacity)
-        {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "A vendégek száma meghaladja a szoba kapacitását.",
-                Status = StatusCodes.Status400BadRequest
-            });
-        }
-
-        var checkIn = request.CheckIn!.Value;
-        var checkOut = request.CheckOut!.Value;
-        var hasConflictingBooking = await _context.Bookings
-            .AnyAsync(booking =>
-                booking.RoomId == request.RoomId &&
-                booking.Status != BookingStatus.Cancelled &&
-                booking.CheckIn < checkOut &&
-                booking.CheckOut > checkIn,
-                cancellationToken);
-
-        if (hasConflictingBooking)
-        {
-            return Conflict(new ProblemDetails
-            {
-                Title = "A szoba a megadott időszakban már foglalt.",
-                Status = StatusCodes.Status409Conflict
-            });
-        }
-
-        var booking = new Booking
-        {
-            GuestId = request.GuestId,
-            RoomId = request.RoomId,
-            CheckIn = checkIn,
-            CheckOut = checkOut,
-            NumberOfGuests = request.NumberOfGuests,
-            Status = BookingStatus.Pending,
-            TotalPrice = (checkOut.DayNumber - checkIn.DayNumber) * room.PricePerNight
-        };
-
-        _context.Bookings.Add(booking);
-        await _context.SaveChangesAsync(cancellationToken);
 
         var response = await _context.Bookings
             .AsNoTracking()
@@ -261,53 +189,15 @@ public sealed class BookingsController : ControllerBase
         PatchBookingDto request,
         CancellationToken cancellationToken)
     {
-        if (!Enum.TryParse<BookingStatus>(request.Status, ignoreCase: true, out var newStatus) ||
-            !Enum.IsDefined(newStatus))
+        Booking booking;
+        try
         {
-            return BadRequest(new ProblemDetails
-            {
-                Title = "Érvénytelen foglalási állapot.",
-                Detail = "Érvényes értékek: Pending, Confirmed, CheckedIn, CheckedOut, Cancelled.",
-                Status = StatusCodes.Status400BadRequest
-            });
+            booking = await _bookingService.ChangeStatusAsync(id, request.Status, cancellationToken);
         }
-
-        var booking = await _context.Bookings
-            .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
-
-        if (booking is null)
+        catch (BusinessRuleException exception)
         {
-            return NotFound();
+            return BusinessRuleError(exception);
         }
-
-        var canChangeStatus = booking.Status switch
-        {
-            BookingStatus.Pending => newStatus is BookingStatus.Confirmed or BookingStatus.Cancelled,
-            BookingStatus.Confirmed => newStatus is BookingStatus.CheckedIn or BookingStatus.Cancelled,
-            BookingStatus.CheckedIn => newStatus == BookingStatus.CheckedOut,
-            _ => false
-        };
-
-        if (!canChangeStatus)
-        {
-            return Conflict(new ProblemDetails
-            {
-                Title = "A foglalás állapota nem módosítható a kért módon.",
-                Status = StatusCodes.Status409Conflict
-            });
-        }
-
-        if (newStatus == BookingStatus.Cancelled && booking.CheckIn <= DateOnly.FromDateTime(DateTime.Today))
-        {
-            return Conflict(new ProblemDetails
-            {
-                Title = "A foglalás csak az érkezés napja előtt mondható le.",
-                Status = StatusCodes.Status409Conflict
-            });
-        }
-
-        booking.Status = newStatus;
-        await _context.SaveChangesAsync(cancellationToken);
 
         var response = await _context.Bookings
             .AsNoTracking()
@@ -329,6 +219,15 @@ public sealed class BookingsController : ControllerBase
             .SingleAsync(cancellationToken);
 
         return Ok(response);
+    }
+
+    private ObjectResult BusinessRuleError(BusinessRuleException exception)
+    {
+        return StatusCode(exception.StatusCode, new ProblemDetails
+        {
+            Title = exception.Message,
+            Status = exception.StatusCode
+        });
     }
 
     [HttpDelete("{id:int}")]
