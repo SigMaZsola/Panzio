@@ -99,5 +99,69 @@ namespace Panzio.Controllers
                 response
             );
         }
+
+        [HttpPatch("{id:int}")]
+        public async Task<ActionResult<ReviewDto>> UpdateReview(
+            int id,
+            PatchReviewDto request,
+            CancellationToken cancellationToken)
+        {
+            if (request.Rating is null && request.Comment is null)
+            {
+                return BadRequest(new ProblemDetails
+                {
+                    Title = "Legalább egy módosítandó mezőt meg kell adni.",
+                    Status = StatusCodes.Status400BadRequest
+                });
+            }
+
+            var review = await _context.Reviews
+                .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+            if (review is null)
+            {
+                return NotFound("Az értékelés nem található.");
+            }
+
+            if (request.Rating.HasValue)
+            {
+                review.Rating = request.Rating.Value;
+            }
+
+            if (request.Comment is not null)
+            {
+                review.Comment = request.Comment;
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return Ok(new ReviewDto
+            {
+                Id = review.Id,
+                BookingId = review.BookingId,
+                Rating = review.Rating,
+                Comment = review.Comment,
+                CreatedAt = review.CreatedAt
+            });
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteReview(
+            int id,
+            CancellationToken cancellationToken)
+        {
+            var review = await _context.Reviews
+                .FirstOrDefaultAsync(item => item.Id == id, cancellationToken);
+
+            if (review is null)
+            {
+                return NotFound("Az értékelés nem található.");
+            }
+
+            _context.Reviews.Remove(review);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return NoContent();
+        }
     }
 }
