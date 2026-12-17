@@ -11,7 +11,7 @@ using Panzio.Data;
 namespace Panzio.Migrations
 {
     [DbContext(typeof(PanzioContext))]
-    [Migration("20261216102946_DbCreate")]
+    [Migration("20261217191146_DbCreate")]
     partial class DbCreate
     {
         /// <inheritdoc />
@@ -49,6 +49,7 @@ namespace Panzio.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("TotalPrice")
+                        .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -57,7 +58,14 @@ namespace Panzio.Migrations
 
                     b.HasIndex("RoomId");
 
-                    b.ToTable("Bookings");
+                    b.ToTable("Bookings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Bookings_Dates", "CheckOut > CheckIn");
+
+                            t.HasCheckConstraint("CK_Bookings_GuestCount", "NumberOfGuests > 0");
+
+                            t.HasCheckConstraint("CK_Bookings_TotalPrice", "TotalPrice >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Panzio.Models.Guest", b =>
@@ -109,6 +117,7 @@ namespace Panzio.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<decimal>("PricePerNight")
+                        .HasPrecision(18, 2)
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -143,7 +152,10 @@ namespace Panzio.Migrations
                     b.HasIndex("BookingId")
                         .IsUnique();
 
-                    b.ToTable("Reviews");
+                    b.ToTable("Reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Reviews_Rating", "Rating BETWEEN 1 AND 5");
+                        });
                 });
 
             modelBuilder.Entity("Panzio.Models.Room", b =>

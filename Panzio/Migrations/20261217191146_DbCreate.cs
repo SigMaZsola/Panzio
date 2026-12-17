@@ -35,7 +35,7 @@ namespace Panzio.Migrations
                         .Annotation("Sqlite:Autoincrement", true),
                     Name = table.Column<string>(type: "TEXT", maxLength: 50, nullable: false),
                     Capacity = table.Column<int>(type: "INTEGER", nullable: false),
-                    PricePerNight = table.Column<decimal>(type: "TEXT", nullable: false),
+                    PricePerNight = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
                     Description = table.Column<string>(type: "TEXT", nullable: true)
                 },
                 constraints: table =>
@@ -77,12 +77,15 @@ namespace Panzio.Migrations
                     CheckOut = table.Column<DateOnly>(type: "TEXT", nullable: false),
                     NumberOfGuests = table.Column<int>(type: "INTEGER", nullable: false),
                     Status = table.Column<string>(type: "TEXT", nullable: false),
-                    TotalPrice = table.Column<decimal>(type: "TEXT", nullable: false),
+                    TotalPrice = table.Column<decimal>(type: "TEXT", precision: 18, scale: 2, nullable: false),
                     CreatedAt = table.Column<DateTime>(type: "TEXT", nullable: false)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Bookings", x => x.Id);
+                    table.CheckConstraint("CK_Bookings_Dates", "CheckOut > CheckIn");
+                    table.CheckConstraint("CK_Bookings_GuestCount", "NumberOfGuests > 0");
+                    table.CheckConstraint("CK_Bookings_TotalPrice", "TotalPrice >= 0");
                     table.ForeignKey(
                         name: "FK_Bookings_Guests_GuestId",
                         column: x => x.GuestId,
@@ -111,6 +114,7 @@ namespace Panzio.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_Reviews", x => x.Id);
+                    table.CheckConstraint("CK_Reviews_Rating", "Rating BETWEEN 1 AND 5");
                     table.ForeignKey(
                         name: "FK_Reviews_Bookings_BookingId",
                         column: x => x.BookingId,
